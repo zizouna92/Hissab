@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>مختبر السادسة ابتدائي</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef4ff;--card:#fff;--ink:#14213d;--a:#2647c9;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1730;--card:#1c2748;--ink:#eef2ff;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1730;--card:#1c2748;--ink:#eef2ff;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Tajawal,Tahoma,sans-serif;text-align:center}
+main{max-width:480px;margin:auto;padding:14px}
+h1{margin:4px 0}
+.bar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.pill{background:var(--card);border-radius:999px;padding:6px 12px;font-weight:800;font-size:.95rem}
+.qbox{background:var(--card);border-radius:16px;padding:16px;margin:12px 0;font-size:1.2rem;font-weight:800;line-height:1.6}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+button{font:800 1.05rem Tajawal,Tahoma,sans-serif;border:2px solid transparent;border-radius:14px;padding:13px 8px;background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--a)}
+button.ok{background:#17804f;color:#fff}
+button.no{background:#b3303f;color:#fff}
+.main{background:var(--a);color:#fff;width:100%;margin-top:8px}
+.ghost{background:transparent;border-color:var(--a);color:var(--a);padding:6px 12px;font-size:.9rem}
+.msg{min-height:28px;font-weight:800;margin:8px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>مختبر السادسة ابتدائي</h1>
+  <div class="bar">
+    <span class="pill" id="pts">النقاط: <span class="ltr">0</span></span>
+    <span class="pill" id="okc">صحيحة: <span class="ltr">0 / 0</span></span>
+    <button class="ghost" id="themeBtn" type="button">السمة</button>
+    <button class="ghost" id="resetBtn" type="button">تصفير</button>
+  </div>
+  <div id="app"></div>
+</main>
+<script>
+const app=document.getElementById('app');
+const ptsEl=document.getElementById('pts'),okcEl=document.getElementById('okc');
+const rnd=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const pick=a=>a[rnd(0,a.length-1)];
+const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+const toLat=s=>String(s).replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776);
+const fmt=n=>toLat(Number.isInteger(n)?String(n):String(Math.round(n*1000)/1000));
+const ltr=s=>`<span class="ltr">${toLat(s)}</span>`;
+
+let state=JSON.parse(localStorage.getItem('s6_game')||'{"pts":0,"ok":0,"total":0}');
+let theme=localStorage.getItem('s6_theme')||'auto';
+if(theme!=='auto')document.documentElement.dataset.theme=theme;
+
+function save(){
+  localStorage.setItem('s6_game',JSON.stringify(state));
+  ptsEl.innerHTML=`النقاط: ${ltr(state.pts)}`;
+  okcEl.innerHTML=`صحيحة: ${ltr(state.ok)} / ${ltr(state.total)}`;
+}
+document.getElementById('resetBtn').onclick=()=>{state={pts:0,ok:0,total:0};save();};
+document.getElementById('themeBtn').onclick=()=>{
+  theme=document.documentElement.dataset.theme==='dark'?'light':'dark';
+  document.documentElement.dataset.theme=theme;
+  localStorage.setItem('s6_theme',theme);
+};
+
+const MODES=[
+  {id:'ops',title:'الجمع والطرح والقسمة'},
+  {id:'dec',title:'الأعداد العشرية'},
+  {id:'geo',title:'المحيط والمساحة'},
+  {id:'unit',title:'تحويل وحدات القيس'},
+  {id:'mix',title:'تحدٍ شامل'}
+];
+
+function makeOptions(ans,unit='',step=1,isDec=false){
+  const set=new Set([fmt(ans)+(unit?' '+unit:'')]);
+  let guard=0;
+  while(set.size<4 && guard++<40){
+    const delta=pick([-3,-2,-1,1,2,3,4,5])*step;
+    const cand=Math.max(0,isDec?Math.round((ans+delta)*100)/100:ans+delta);
+    set.add(fmt(cand)+(unit?' '+unit:''));
+  }
+  return mix([...set]);
+}
+
+function genQuestion(mode){
+  const m=mode==='mix'?pick(MODES.slice(0,-1)).id:mode;
+  if(m==='ops'){
+    const t=pick(['add','sub','div']);
+    if(t==='add'){const a=rnd(1200,9800),b=rnd(450,5400),ans=a+b;return{q:`احسب المجموع: ${ltr(`${a} + ${b}`)}`,ans:fmt(ans),opts:makeOptions(ans,'',10),hint:`${ltr(`${a} + ${b} = ${ans}`)}`};}
+    if(t==='sub'){const b=rnd(600,4500),a=b+rnd(800,6000),ans=a-b;return{q:`احسب الفرق: ${ltr(`${a} - ${b}`)}`,ans:fmt(ans),opts:makeOptions(ans,'',10),hint:`${ltr(`${a} - ${b} = ${ans}`)}`};}
+    const d=rnd(4,25),qot=rnd(15,120),rem=rnd(0,d-1),n=d*qot+rem;
+    if(rem===0)return{q:`خارج القسمة المضبوطة: ${ltr(`${n} ÷ ${d}`)}`,ans:fmt(qot),opts:makeOptions(qot,'',1),hint:`${ltr(`${d} × ${qot} = ${n}`)}`};
+    return{q:`في قسمة ${ltr(n)} على ${ltr(d)}، ما هو الباقي؟`,ans:fmt(rem),opts:makeOptions(rem,'',1),hint:`${ltr(`${n} = (${d} × ${qot}) + ${rem}`)}`};
+  }
+  if(m==='dec'){
+    const t=pick(['add','cmp','frac']);
+    if(t==='add'){
+      const a=rnd(10,95)/10,b=rnd(5,80)/10,ans=Math.round((a+b)*10)/10;
+      return{q:`اجمع العددين العشريين: ${ltr(`${fmt(a)} + ${fmt(b)}`)}`,ans:fmt(ans),opts:makeOptions(ans,'',0.5,true),hint:'اجمع الأجزاء العشرية ثم الأجزاء الصحيحة'};
+    }
+    if(t==='cmp'){
+      const base=rnd(12,60),a=base+rnd(1,9)/10,b=base+rnd(10,99)/100;
+      const ans=a>b?fmt(a):a<b?fmt(b):'متساويان';
+      const opts=mix([fmt(a),fmt(b),'متساويان',fmt(base+0.05)]);
+      return{q:`أيّ العددين أكبر؟ ${ltr(fmt(a))} أم ${ltr(fmt(b))}`,ans,opts,hint:'وازن رقمًا برقم من اليسار إلى اليمين'};
+    }
+    const num=pick([1,3,7,9,13,21]),den=pick([2,4,5,10,20]),ans=num/den;
+    return{q:`اكتب الكسر ${ltr(`${num}/${den}`)} في صيغة عدد عشري`,ans:fmt(ans),opts:makeOptions(ans,'',0.25,true),hint:`اقسم ${ltr(num)} على ${ltr(den)}`};
+  }
+  if(m==='geo'){
+    const t=pick(['sqP','recA','triA','cirP']);
+    if(t==='sqP'){const c=rnd(4,24),ans=c*4;return{q:`محيط مربع ضلعه ${ltr(c)} صم يساوي:`,ans:`${fmt(ans)} صم`,opts:makeOptions(ans,'صم',4),hint:'القاعدة: المحيط = الضلع × 4'};}
+    if(t==='recA'){const l=rnd(6,20),w=rnd(3,12),ans=l*w;return{q:`مساحة مستطيل طوله ${ltr(l)} م وعرضه ${ltr(w)} م:`,ans:`${fmt(ans)} م²`,opts:makeOptions(ans,'م²',6),hint:'القاعدة: المساحة = الطول × العرض'};}
+    if(t==='triA'){const b=rnd(6,18)*2,h=rnd(4,14),ans=(b*h)/2;return{q:`مساحة مثلث قاعدته ${ltr(b)} سم وارتفاعه ${ltr(h)} سم:`,ans:`${fmt(ans)} سم²`,opts:makeOptions(ans,'سم²',6),hint:'القاعدة: المساحة = (القاعدة × الارتفاع) ÷ 2'};}
+    const r=rnd(2,10),ans=Math.round(2*3.14*r*100)/100;
+    return{q:`محيط دائرة شعاعها ${ltr(r)} سم (π = ${ltr('3.14')}):`,ans:`${fmt(ans)} سم`,opts:makeOptions(ans,'سم',3.14,true),hint:`القاعدة: المحيط = 2 × ${ltr('3.14')} × الشعاع`};
+  }
+  const conv=[
+    {q:'حوّل {v} كم إلى م',v:rnd(2,18),f:1000,u:'م',s:500},
+    {q:'حوّل {v} كغ إلى غ',v:rnd(1,9),f:1000,u:'غ',s:500},
+    {q:'حوّل {v} هكتار إلى آر',v:rnd(2,15),f:100,u:'آر',s:100},
+    {q:'حوّل {v} لتر إلى دسل',v:rnd(2,12),f:10,u:'دسل',s:10},
+    {q:'حوّل {v} م³ إلى لتر',v:rnd(1,8),f:1000,u:'لتر',s:500}
+  ];
+  const c=pick(conv),ans=c.v*c.f;
+  return{q:c.q.replace('{v}',ltr(fmt(c.v))),ans:`${fmt(ans)} ${c.u}`,opts:makeOptions(ans,c.u,c.s),hint:`القاعدة: اضرب في ${ltr(c.f)}`};
+}
+
+function home(){
+  scrollTo(0,0);
+  app.innerHTML=`<p>اختر محورًا للبدء (كل إجابة صحيحة = ${ltr('+10')} نقاط):</p>`;
+  const g=document.createElement('div');g.className='g';
+  MODES.forEach(m=>{
+    const b=document.createElement('button');
+    b.textContent=m.title;
+    b.onclick=()=>round(m,0);
+    g.append(b);
+  });
+  app.append(g);
+}
+
+function round(mode,idx,roundOk=0){
+  scrollTo(0,0);
+  if(idx===6){
+    app.innerHTML=`<div class="qbox">أنهيت الجولة في «${mode.title}»<br>نتيجتك: ${ltr(`${roundOk} / 6`)}</div>`;
+    const again=document.createElement('button');again.className='main';again.textContent='جولة جديدة';again.onclick=()=>round(mode,0);
+    const back=document.createElement('button');back.className='main';back.textContent='تغيير المحور';back.onclick=home;
+    app.append(again,back);
+    return;
+  }
+  const item=genQuestion(mode.id);
+  app.innerHTML=`<p>${mode.title} — السؤال ${ltr(`${idx+1} من 6`)}</p><div class="qbox">${item.q}</div>`;
+  const g=document.createElement('div');g.className='g';
+  const msg=document.createElement('div');msg.className='msg';
+  let locked=false;
+  item.opts.forEach(opt=>{
+    const b=document.createElement('button');
+    b.innerHTML=ltr(opt);
+    b.onclick=()=>{
+      if(locked)return;locked=true;
+      state.total++;
+      if(opt===item.ans){
+        b.className='ok';state.pts+=10;state.ok++;roundOk++;
+        msg.innerHTML=`أحسنت! ${ltr('+10')} نقاط`;
+      }else{
+        b.className='no';state.pts=Math.max(0,state.pts-3);
+        [...g.children].find(x=>toLat(x.textContent)===item.ans)?.classList.add('ok');
+        msg.innerHTML=`تذكير: ${item.hint}`;
+      }
+      save();
+      setTimeout(()=>round(mode,idx+1,roundOk),1200);
+    };
+    g.append(b);
+  });
+  const back=document.createElement('button');back.className='main';back.textContent='العودة للمحاور';back.onclick=home;
+  app.append(g,msg,back);
+}
+
+save();
+home();
+</script>
+</body>
+</html>
